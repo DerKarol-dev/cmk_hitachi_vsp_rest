@@ -1,0 +1,20 @@
+title: Hitachi VSP (REST API): SIM Alerts (Service Information Messages)
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This check monitors active Service Information Messages (SIM alerts) on
+ Hitachi VSP storage systems across the configured alert locations (CTL1,
+ CTL2, DKC, DKU) via the native REST API.
+
+ Duplicate SIM entries across locations are deduplicated automatically. Each
+ active alert is reported with its severity (Acute, Serious, Moderate,
+ Service), hexadecimal and decimal reference code, timestamp, affected
+ location, error details, and possible failure parts. Severity-to-state
+ mapping and an ignore list for specific SIM reference codes (hex or decimal)
+ can be configured via the ruleset {Hitachi VSP REST SIM Alerts}.
+
+discovery:
+ One service {SIM Alerts} is created if the alerts section is returned by the
+ special agent.

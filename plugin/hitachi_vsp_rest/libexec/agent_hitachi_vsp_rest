@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+"""Checkmk Special Agent entrypoint for Hitachi VSP REST API."""
+
+import sys
+
+from cmk_addons.plugins.hitachi_vsp_rest.special_agents.agent_hitachi_vsp_rest import main
+
+if __name__ == "__main__":
+    sys.exit(main())

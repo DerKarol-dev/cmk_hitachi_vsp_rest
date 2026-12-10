@@ -1,0 +1,40 @@
+services:
+  hitachi-sim-g700:
+    build:
+      context: ../simulator
+      dockerfile: Containerfile
+    container_name: hitachi-sim-g700
+    hostname: hitachi-sim-g700
+    ports:
+      - "127.0.0.1:8443:443"
+    environment:
+      SIM_PROFILE: vsp_g700
+      SIM_HOSTNAME: hitachi-sim-g700
+      SIM_USER: monitoring
+      SIM_PASSWORD: hitachi123
+      SIM_PORT: "443"
+    networks:
+      - hitachi-lab
+    restart: unless-stopped
+
+  hitachi-sim-e990:
+    build:
+      context: ../simulator
+      dockerfile: Containerfile
+    container_name: hitachi-sim-e990
+    hostname: hitachi-sim-e990
+    ports:
+      - "127.0.0.1:8444:443"
+    environment:
+      SIM_PROFILE: vsp_e990
+      SIM_HOSTNAME: hitachi-sim-e990
+      SIM_USER: monitoring
+      SIM_PASSWORD: hitachi123
+      SIM_PORT: "443"
+    networks:
+      - hitachi-lab
+    restart: unless-stopped
+
+networks:
+  hitachi-lab:
+    driver: bridge

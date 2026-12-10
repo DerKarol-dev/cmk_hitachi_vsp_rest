@@ -1,0 +1,21 @@
+title: Hitachi VSP (REST API): Controller Chassis & Drive Boxes
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This check monitors controller chassis (CBX) and disk enclosures / drive boxes
+ (DKU / ENC) of Hitachi VSP storage systems via the native REST API.
+
+ Healthy enclosures report {OK}; warning/degraded states (including compound
+ status strings such as {Warning (FAN)}) report {WARN}; failed or blocked
+ enclosures report {CRIT}.
+
+item:
+ The chassis or drive box location identifier (for example {CBX-0} or {DKU-0}).
+
+discovery:
+ One service {Drive Box <location>} is created per installed controller chassis
+ or drive box. Empty expansion slots reporting {Not Installed} or {Absent} are
+ skipped by default unless enabled via
+ {Hitachi VSP REST Hardware Component Discovery}.

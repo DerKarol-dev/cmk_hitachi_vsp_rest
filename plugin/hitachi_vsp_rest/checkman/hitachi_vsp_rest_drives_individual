@@ -1,0 +1,21 @@
+title: Hitachi VSP (REST API): Individual Physical Drive
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This check monitors the hardware status of an individual physical drive on a
+ Hitachi VSP storage system via the native REST API (opt-in discovery mode).
+
+ It displays the drive status ({NML} -> {OK}; {WAR}/{CPY}/{CPI}/{RSV} ->
+ {WARN}; {FAI}/{BLK} -> {CRIT}), usage type ({DATA}/{SPARE}/{FREE}), media
+ type, model code, parity group, capacity, speed, serial number, and firmware
+ revision.
+
+item:
+ The drive location identifier (for example {0-0} or {0-23}).
+
+discovery:
+ One service {Drive <location>} is created per physical drive when the
+ discovery rule {Hitachi VSP REST Physical Drive Discovery} is switched to
+ {individual} mode.

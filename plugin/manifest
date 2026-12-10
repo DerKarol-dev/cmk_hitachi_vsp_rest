@@ -1,0 +1,42 @@
+{'author': 'DerKarol',
+ 'description': 'Hardware health and SIM (Service Information Message) '
+                'monitoring for Hitachi Virtual Storage Platform (VSP G350 / '
+                'G370 / G700 / G900 / E-series) via the native embedded GUM '
+                'Platform REST API (/ConfigurationManager/v1) — no external '
+                'Ops Center Configuration Manager, no raidcom/CCI server, and '
+                'no SNMP required. Includes automatic CTL1 -> CTL2 controller '
+                'failover, clean session login/logout, Storage System status, '
+                'SIM Alerts with configurable severity mapping & ignore codes, '
+                'Controllers, Power Supplies, Fans, Cache Backup Modules / '
+                'Batteries, Drive Boxes, Physical Drives, and HW/SW Inventory.',
+ 'download_url': '',
+ 'files': {'cmk_addons_plugins': ['hitachi_vsp_rest/__init__.py',
+                                  'hitachi_vsp_rest/libexec/agent_hitachi_vsp_rest',
+                                  'hitachi_vsp_rest/special_agents/__init__.py',
+                                  'hitachi_vsp_rest/special_agents/agent_hitachi_vsp_rest.py',
+                                  'hitachi_vsp_rest/server_side_calls/__init__.py',
+                                  'hitachi_vsp_rest/server_side_calls/special_agent.py',
+                                  'hitachi_vsp_rest/rulesets/__init__.py',
+                                  'hitachi_vsp_rest/rulesets/special_agent.py',
+                                  'hitachi_vsp_rest/rulesets/check_parameters.py',
+                                  'hitachi_vsp_rest/agent_based/__init__.py',
+                                  'hitachi_vsp_rest/agent_based/common.py',
+                                  'hitachi_vsp_rest/agent_based/system_alerts.py',
+                                  'hitachi_vsp_rest/agent_based/hardware.py',
+                                  'hitachi_vsp_rest/agent_based/drives.py',
+                                  'hitachi_vsp_rest/agent_based/inventory.py',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_alerts',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_bkmfs',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_boxes',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_controllers',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_drives_individual',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_drives_summary',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_fans',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_psus',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_system']},
+ 'name': 'hitachi_vsp_rest',
+ 'title': 'Hitachi VSP REST-API Hardware & SIM Monitoring',
+ 'version': '1.0.0',
+ 'version.min_required': '2.3.0',
+ 'version.packaged': 'cmk-mkp-tool 0.2.0',
+ 'version.usable_until': None}

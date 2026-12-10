@@ -1,0 +1,19 @@
+title: Hitachi VSP (REST API): Cooling Fans
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This check monitors cooling fan modules across controller chassis (CBX) and
+ drive boxes (DKU) of Hitachi VSP storage systems via the native REST API.
+
+ Healthy fans report {OK}; degraded or warning fans report {WARN}; failed or
+ faulted fans report {CRIT}.
+
+item:
+ The fan module location identifier (for example {CBX-0-FAN-1} or {DKU-0-FAN-1}).
+
+discovery:
+ One service {Fan <location>} is created per installed fan module. Unpopulated
+ slots reporting {Not Installed} or {Absent} are skipped by default unless
+ enabled via {Hitachi VSP REST Hardware Component Discovery}.

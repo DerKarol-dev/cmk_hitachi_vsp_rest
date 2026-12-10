@@ -1,0 +1,22 @@
+title: Hitachi VSP (REST API): Cache Backup Modules & Batteries
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This check monitors cache backup modules (BKMF / CFM), cache flash (ACLF)
+ status, and internal battery packs of Hitachi VSP storage systems via the
+ native REST API.
+
+ The module status, overall battery status, and each installed battery pack
+ (including remaining battery life percentage in the details) are evaluated.
+ Warning/charging/degraded states report {WARN}; failed or blocked states
+ report {CRIT}.
+
+item:
+ The backup module location identifier (for example {BKMF-1} or {BKMF-2}).
+
+discovery:
+ One service {Backup Module <location>} is created per installed cache backup
+ module. Unpopulated slots reporting {Not Installed} or {Absent} are skipped by
+ default unless enabled via {Hitachi VSP REST Hardware Component Discovery}.

@@ -1,0 +1,20 @@
+title: Hitachi VSP (REST API): Power Supply Units (PSUs)
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This check monitors power supply units (PSUs) across controller chassis (CBX)
+ and drive boxes (DKU) of Hitachi VSP storage systems via the native REST API.
+
+ Both the PSU operational status and its input power status are evaluated.
+ Normal units report {OK}; warning/degraded states report {WARN}; failed,
+ abnormal, or blocked units report {CRIT}.
+
+item:
+ The PSU location identifier (for example {CBX-0-PSU-1} or {DKU-0-PSU-1}).
+
+discovery:
+ One service {PSU <location>} is created per installed power supply unit.
+ Unpopulated slots reporting {Not Installed} or {Absent} are skipped by default
+ unless enabled via {Hitachi VSP REST Hardware Component Discovery}.

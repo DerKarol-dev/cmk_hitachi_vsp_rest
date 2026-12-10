@@ -1,0 +1,20 @@
+title: Hitachi VSP (REST API): Storage System & Controller Failover
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This check monitors general system information and management controller
+ connectivity of Hitachi Virtual Storage Platform (VSP G350 / G370 / G700 /
+ G900 / E-series) arrays via the native embedded GUM Platform REST API
+ (/ConfigurationManager/v1) or an external Ops Center Configuration Manager.
+
+ It reports the storage model, serial number, Storage Device ID, DKC/SVOS
+ microcode version, and connected controller endpoint. When a secondary
+ controller (CTL2) is configured and automatic failover from CTL1 to CTL2
+ occurs, the service reports a configurable state (default: WARN) and shows
+ the primary controller error in the service details.
+
+discovery:
+ One service {Storage System} is created if storage system metadata is returned
+ by the special agent.

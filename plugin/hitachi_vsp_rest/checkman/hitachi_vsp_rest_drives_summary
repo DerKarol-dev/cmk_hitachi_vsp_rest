@@ -1,0 +1,21 @@
+title: Hitachi VSP (REST API): Physical Drives Summary
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This check provides a compact hardware summary across all physical drives of a
+ Hitachi VSP storage system via the native REST API (default discovery mode).
+
+ It counts total, healthy ({NML}), DATA, SPARE, and FREE drives and surfaces
+ any non-normal drives prioritized by severity ({FAI}/{BLK} as {CRIT},
+ {WAR}/{CPY}/{CPI}/{RSV} as {WARN}) in natural slot order. Additionally, it can
+ check a minimum number of healthy hot-spare drives via the ruleset
+ {Hitachi VSP REST Physical Drives Summary}.
+
+ To monitor every physical drive as its own service instead, switch the
+ discovery rule {Hitachi VSP REST Physical Drive Discovery} to individual mode.
+
+discovery:
+ One service {Drives} is created when drive data is returned and the discovery
+ mode is set to {summary} (default).

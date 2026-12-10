@@ -1,0 +1,19 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra -q"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+src = ["plugin", "simulator", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP"]
+ignore = [
+    "E501",  # line length handled contextually in form help strings & simulator fixtures
+    "B008",  # default argument calls
+    "UP017", # keep datetime.timezone.utc for broad Python 3.10+ compatibility
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E402"]

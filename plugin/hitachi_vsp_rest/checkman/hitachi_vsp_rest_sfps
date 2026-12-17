@@ -1,0 +1,18 @@
+title: Hitachi VSP (REST API): SFP Transceivers Summary
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This check monitors the hardware status and link condition of SFP transceivers
+ reported by Hitachi VSP storage systems (VSP G350, VSP E590 / E790, and VSP
+ One Block B24 / B26 / B28) under /components/instance (sfps) in a single
+ compact summary service.
+
+ It reports total, healthy ({Normal}), and connected SFP counts in the summary
+ and lists each port's SFP status, transceiver type, speed, and port condition
+ (for example {Available (Connected)}) in the service details.
+
+discovery:
+ One service {SFP Transceivers} is created automatically if the storage system
+ returns SFP entries in the components section.

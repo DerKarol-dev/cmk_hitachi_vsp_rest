@@ -1,15 +1,55 @@
 services:
-  hitachi-sim-g700:
+  hitachi-cmk-25:
+    image: docker.io/checkmk/check-mk-community:2.5.0p20
+    container_name: hitachi-cmk-25
+    hostname: hitachi-cmk-25
+    ports:
+      - "127.0.0.1:8090:5000"
+    environment:
+      CMK_SITE_ID: cmk
+      CMK_PASSWORD: cmkadmin
+      TZ: Europe/Berlin
+    tmpfs:
+      - /opt/omd/sites/cmk/tmp:rw,mode=1777
+    volumes:
+      - hitachi-cmk-25-sites:/omd/sites
+      - ../plugin:/workspace/plugin:ro
+      - ../dist:/workspace/dist:ro
+    networks:
+      - hitachi-lab
+    restart: unless-stopped
+
+  hitachi-cmk-23:
+    image: docker.io/checkmk/check-mk-raw:2.3.0-latest
+    container_name: hitachi-cmk-23
+    hostname: hitachi-cmk-23
+    ports:
+      - "127.0.0.1:8091:5000"
+    environment:
+      CMK_SITE_ID: cmk
+      CMK_PASSWORD: cmkadmin
+      TZ: Europe/Berlin
+    tmpfs:
+      - /opt/omd/sites/cmk/tmp:rw,mode=1777
+    volumes:
+      - hitachi-cmk-23-sites:/omd/sites
+      - ../plugin:/workspace/plugin:ro
+      - ../dist:/workspace/dist:ro
+    networks:
+      - hitachi-lab
+    restart: unless-stopped
+
+  hitachi-sim-g350:
     build:
       context: ../simulator
       dockerfile: Containerfile
-    container_name: hitachi-sim-g700
-    hostname: hitachi-sim-g700
+    container_name: hitachi-sim-g350
+    hostname: hitachi-sim-g350
     ports:
-      - "127.0.0.1:8443:443"
+      - "127.0.0.1:8451:443"
     environment:
-      SIM_PROFILE: vsp_g700
-      SIM_HOSTNAME: hitachi-sim-g700
+      SIM_PROFILE: vsp_g350
+      SIM_HOSTNAME: hitachi-sim-g350
       SIM_USER: monitoring
       SIM_PASSWORD: hitachi123
       SIM_PORT: "443"
@@ -17,23 +57,45 @@ services:
       - hitachi-lab
     restart: unless-stopped
 
-  hitachi-sim-e990:
+  hitachi-sim-e590:
     build:
       context: ../simulator
       dockerfile: Containerfile
-    container_name: hitachi-sim-e990
-    hostname: hitachi-sim-e990
+    container_name: hitachi-sim-e590
+    hostname: hitachi-sim-e590
     ports:
-      - "127.0.0.1:8444:443"
+      - "127.0.0.1:8452:443"
     environment:
-      SIM_PROFILE: vsp_e990
-      SIM_HOSTNAME: hitachi-sim-e990
+      SIM_PROFILE: vsp_e590
+      SIM_HOSTNAME: hitachi-sim-e590
       SIM_USER: monitoring
       SIM_PASSWORD: hitachi123
       SIM_PORT: "443"
     networks:
       - hitachi-lab
     restart: unless-stopped
+
+  hitachi-sim-b28:
+    build:
+      context: ../simulator
+      dockerfile: Containerfile
+    container_name: hitachi-sim-b28
+    hostname: hitachi-sim-b28
+    ports:
+      - "127.0.0.1:8453:443"
+    environment:
+      SIM_PROFILE: vsp_one_b28
+      SIM_HOSTNAME: hitachi-sim-b28
+      SIM_USER: monitoring
+      SIM_PASSWORD: hitachi123
+      SIM_PORT: "443"
+    networks:
+      - hitachi-lab
+    restart: unless-stopped
+
+volumes:
+  hitachi-cmk-25-sites:
+  hitachi-cmk-23-sites:
 
 networks:
   hitachi-lab:

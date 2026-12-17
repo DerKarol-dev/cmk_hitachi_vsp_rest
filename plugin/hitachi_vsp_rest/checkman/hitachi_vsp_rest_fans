@@ -11,7 +11,8 @@ description:
  faulted fans report {CRIT}.
 
 item:
- The fan module location identifier (for example {CBX-0-FAN-1} or {DKU-0-FAN-1}).
+ The fan module location identifier (for example {FAN-10}, {FAN-010}, or
+ {CBX-0-FAN-1}).
 
 discovery:
  One service {Fan <location>} is created per installed fan module. Unpopulated

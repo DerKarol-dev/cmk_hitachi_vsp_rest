@@ -9,12 +9,15 @@ description:
  native REST API.
 
  The module status, overall battery status, and each installed battery pack
- (including remaining battery life percentage in the details) are evaluated.
+ (including remaining battery life percentage as a metric/graph) are evaluated.
  Warning/charging/degraded states report {WARN}; failed or blocked states
- report {CRIT}.
+ report {CRIT}. Optional lower thresholds on remaining battery life (%) can be
+ configured via {Hitachi VSP REST Backup Modules / Batteries} (no thresholds by
+ default).
 
 item:
- The backup module location identifier (for example {BKMF-1} or {BKMF-2}).
+ The backup module location identifier (for example {BKM-1}, {BKM-01}, or
+ {BKMF-1}).
 
 discovery:
  One service {Backup Module <location>} is created per installed cache backup

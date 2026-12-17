@@ -1,0 +1,105 @@
+name: Build & Publish MKP Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-mkp:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python 3.12 & run unit tests
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Run pytest
+        run: |
+          python -m pip install --upgrade pip pytest requests
+          pytest -v
+
+      - name: Build & verify MKP inside Checkmk 2.3 container
+        run: |
+          mkdir -p dist
+          docker run --rm -i \
+            --entrypoint /bin/bash \
+            -v "${PWD}/plugin:/workspace/plugin:ro" \
+            -v "${PWD}/dist:/workspace/dist:rw" \
+            docker.io/checkmk/check-mk-raw:2.3.0-latest <<'EOF'
+          set -euo pipefail
+          [ -d /omd/sites/cmk ] || omd create --no-tmpfs cmk >/dev/null
+          rm -rf /omd/sites/cmk/local/lib/python3/cmk_addons/plugins/hitachi_vsp_rest
+          mkdir -p /omd/sites/cmk/local/lib/python3/cmk_addons/plugins
+          cp -r /workspace/plugin/hitachi_vsp_rest /omd/sites/cmk/local/lib/python3/cmk_addons/plugins/hitachi_vsp_rest
+          cp /workspace/plugin/manifest /omd/sites/cmk/tmp/manifest
+          chown -R cmk:cmk /omd/sites/cmk/local/lib/python3/cmk_addons/plugins/hitachi_vsp_rest /omd/sites/cmk/tmp/manifest
+          chmod 755 /omd/sites/cmk/local/lib/python3/cmk_addons/plugins/hitachi_vsp_rest/libexec/agent_hitachi_vsp_rest
+          su - cmk -c '
+            set -euo pipefail
+            mkp package /omd/sites/cmk/tmp/manifest
+            for m in hitachi_vsp_rest_system hitachi_vsp_rest_alerts hitachi_vsp_rest_controllers hitachi_vsp_rest_psus hitachi_vsp_rest_fans hitachi_vsp_rest_bkmfs hitachi_vsp_rest_boxes hitachi_vsp_rest_drives_summary hitachi_vsp_rest_drives_individual hitachi_vsp_rest_ports hitachi_vsp_rest_host_logins hitachi_vsp_rest_mgmt_reachability hitachi_vsp_rest_sfps; do
+              cmk -M "$m" >/dev/null
+            done
+            python3 - <<\PY
+          from cmk_addons.plugins.hitachi_vsp_rest.rulesets import special_agent, check_parameters
+          specs = [v for v in (*vars(special_agent).values(), *vars(check_parameters).values()) if hasattr(v, "parameter_form") and hasattr(v, "name")]
+          assert len(specs) == 11, f"Expected 11 rulesets, found {len(specs)}"
+          for s in specs:
+              s.parameter_form()
+          print(f"Verified {len(specs)} rulesets successfully.")
+          PY
+          '
+          MKP_PATH=$(ls -1 /omd/sites/cmk/var/check_mk/packages_local/hitachi_vsp_rest-*.mkp | head -n1)
+          cp "$MKP_PATH" /workspace/dist/
+          chmod 644 /workspace/dist/*.mkp
+          EOF
+
+      - name: Audit MKP archive & generate SHA256
+        run: |
+          MKP_FILE=$(ls -1 dist/hitachi_vsp_rest-*.mkp | head -n1)
+          echo "Auditing $MKP_FILE"
+          OUTER_LIST=$(tar -tzf "$MKP_FILE" | sort)
+          EXPECTED_OUTER=$(printf "cmk_addons_plugins.tar\ninfo\ninfo.json")
+          if [ "$OUTER_LIST" != "$EXPECTED_OUTER" ]; then
+            echo "Unexpected outer archive entries in $MKP_FILE:"
+            echo "$OUTER_LIST"
+            exit 1
+          fi
+          INNER_LIST=$(tar -xzOf "$MKP_FILE" cmk_addons_plugins.tar | tar -tvf -)
+          if echo "$INNER_LIST" | grep -qE "(\.pyc|__pycache__|^.{8}w)"; then
+            echo "Found .pyc or world-writable file in MKP archive!"
+            exit 1
+          fi
+          if ! echo "$INNER_LIST" | grep -qE "^-.{2}x.*hitachi_vsp_rest/libexec/agent_hitachi_vsp_rest$"; then
+            echo "Special agent binary in MKP archive is not executable!"
+            exit 1
+          fi
+          if tar -xzOf "$MKP_FILE" cmk_addons_plugins.tar | grep -qa "hitachi123"; then
+            echo "Found test password inside MKP archive!"
+            exit 1
+          fi
+          (cd dist && sha256sum "$(basename "$MKP_FILE")" > "$(basename "$MKP_FILE").sha256")
+          cat dist/*.sha256
+
+      - name: Upload MKP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hitachi_vsp_rest-mkp
+          path: dist/hitachi_vsp_rest-*.mkp*
+
+      - name: Publish GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/hitachi_vsp_rest-*.mkp
+            dist/hitachi_vsp_rest-*.mkp.sha256

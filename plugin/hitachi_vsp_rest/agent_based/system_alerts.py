@@ -1,3 +1,5 @@
+# Copyright (C) 2026 DerKarol
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Storage System and SIM Alerts check plugins for Hitachi VSP REST API."""
 
 from __future__ import annotations
@@ -10,6 +12,7 @@ from cmk.agent_based.v2 import (
     CheckPlugin,
     CheckResult,
     DiscoveryResult,
+    Metric,
     Result,
     Service,
     State,
@@ -17,10 +20,13 @@ from cmk.agent_based.v2 import (
 
 from cmk_addons.plugins.hitachi_vsp_rest.agent_based.common import (
     ensure_dict_list,
+    evaluate_hw_status,
+    normalize_ignore_codes,
     normalize_ref_code,
     parse_json_dict_section,
     ref_code_matches_ignore,
     safe_bool,
+    safe_float,
     sanitize_text,
 )
 
@@ -52,30 +58,69 @@ def check_system(params: Mapping[str, Any], section: dict[str, Any]) -> CheckRes
     dev_id = sanitize_text(section.get("storageDeviceId"), "n/a", 64)
     microcode = sanitize_text(section.get("dkcMicroVersion"), "n/a", 64)
     connected = sanitize_text(section.get("connectedHost"), "n/a", 128)
+    api_mode = sanitize_text(section.get("apiMode"), "classic", 32)
     failover = safe_bool(section.get("failoverActive"), False)
     primary_err = sanitize_text(section.get("primaryError"), "", 200)
 
+    api_label = "VSP One Simple (/simple/v1)" if api_mode == "vsp_one_simple" else "Platform REST (/v1)"
     details_lines = [
         f"Model: {model}",
         f"Serial Number: {serial}",
         f"Storage Device ID: {dev_id}",
         f"DKC Microcode: {microcode}",
         f"Connected Endpoint: {connected}",
+        f"REST API Mode: {api_label}",
     ]
+    if section.get("ip"):
+        details_lines.append(f"Management / Cluster IP: {sanitize_text(section['ip'], '', 64)}")
+    if section.get("ctlLocation"):
+        details_lines.append(f"Active Controller (GUM): {sanitize_text(section['ctlLocation'], '', 32)}")
     if section.get("ctl1Ip"):
         details_lines.append(f"CTL1 IP: {sanitize_text(section['ctl1Ip'], '', 64)}")
     if section.get("ctl2Ip"):
         details_lines.append(f"CTL2 IP: {sanitize_text(section['ctl2Ip'], '', 64)}")
     if section.get("svpIp"):
         details_lines.append(f"SVP IP: {sanitize_text(section['svpIp'], '', 64)}")
+    power_w = safe_float(section.get("powerConsumption"))
+    if power_w is not None and power_w < 0.0:
+        power_w = None
+    if power_w is not None:
+        details_lines.append(f"System Power Consumption: {power_w:.0f} W")
+    if section.get("upsMode"):
+        details_lines.append(f"UPS Mode: {sanitize_text(section['upsMode'], '', 64)}")
     if failover and primary_err:
         details_lines.append(f"Primary Controller Error: {primary_err}")
 
+    health_items = ensure_dict_list(section.get("healthStatuses"))
+    health_issues: list[tuple[State, str]] = []
+    for h_entry in health_items:
+        h_obj = sanitize_text(h_entry.get("object"), "", 64)
+        h_status = sanitize_text(h_entry.get("status"), "", 64)
+        if not h_obj or not h_status:
+            continue
+        details_lines.append(f"Health ({h_obj}): {h_status}")
+        h_state = evaluate_hw_status(h_status)
+        if h_state != State.OK:
+            health_issues.append((h_state, f"{h_obj}={h_status}"))
+
+    summary_txt = f"{model}, S/N: {serial}, Microcode: {microcode}, Endpoint: {connected}"
+    if power_w is not None:
+        summary_txt += f", Power: {power_w:.0f} W"
+
     yield Result(
         state=State.OK,
-        summary=f"{model}, S/N: {serial}, Microcode: {microcode}, Endpoint: {connected}",
+        summary=summary_txt,
         details="\n".join(details_lines),
     )
+    if power_w is not None:
+        yield Metric("hitachi_vsp_rest_power_consumption", power_w, boundaries=(0.0, None))
+
+    if health_issues:
+        worst_health = State.worst(*(st for st, _ in health_issues))
+        yield Result(
+            state=worst_health,
+            summary=f"VSP One health status issues: {', '.join(txt for _, txt in health_issues)}",
+        )
 
     if failover:
         failover_state = State(int(params.get("state_failover", 1)))
@@ -98,6 +143,9 @@ check_plugin_hitachi_vsp_rest_system = CheckPlugin(
 # ======================================================================
 # 2. SIM Alerts (Service Information Messages)
 # ======================================================================
+MAX_ALERT_DETAILS = 50
+
+
 def parse_alerts(string_table: Any) -> dict[str, Any]:
     return parse_json_dict_section(string_table)
 
@@ -156,16 +204,23 @@ def check_alerts(params: Mapping[str, Any], section: dict[str, Any]) -> CheckRes
     if not section:
         return
 
-    queried = [sanitize_text(t, "", 16) for t in (section.get("queried_types") or []) if sanitize_text(t, "", 16)]
+    queried = [s for t in (section.get("queried_types") or []) if (s := sanitize_text(t, "", 16))]
+    denied = [s for t in (section.get("permission_denied_types") or []) if (s := sanitize_text(t, "", 16))]
     truncated = safe_bool(section.get("truncated"), False)
     raw_alerts = ensure_dict_list(section.get("alerts"))
-    ignore_codes = {
-        str(c).strip()
-        for c in (params.get("ignore_reference_codes") or [])
-        if str(c).strip()
-    }
+    norm_ignore = normalize_ignore_codes(params.get("ignore_reference_codes") or [])
 
     if not queried and not raw_alerts:
+        if denied:
+            denied_state = State(int(params.get("state_permission_denied", 0)))
+            yield Result(
+                state=denied_state,
+                summary=(
+                    f"SIM alerts endpoint returned HTTP 403 ({', '.join(denied)}) — "
+                    "requires Support Personnel role (or disable 'alerts' section)"
+                ),
+            )
+            return
         yield Result(
             state=State.UNKNOWN,
             summary="No alert locations could be queried from the storage system",
@@ -179,7 +234,12 @@ def check_alerts(params: Mapping[str, Any], section: dict[str, Any]) -> CheckRes
     for alert in raw_alerts:
         raw_ref = alert.get("referenceCode")
         hex_code, dec_code = normalize_ref_code(raw_ref)
-        if ref_code_matches_ignore(raw_ref, ignore_codes):
+        if norm_ignore and ref_code_matches_ignore(
+            raw_ref,
+            norm_ignore,
+            precomputed_ref=(hex_code, dec_code),
+            normalized_ignore=norm_ignore,
+        ):
             ignored_alerts.append((alert, hex_code, dec_code))
             continue
         bucket = _severity_bucket(str(alert.get("errorLevel") or ""))
@@ -195,12 +255,16 @@ def check_alerts(params: Mapping[str, Any], section: dict[str, Any]) -> CheckRes
         if ignored_alerts:
             details_lines.append("")
             details_lines.append("Ignored SIM Alerts:")
-            for alert, hex_code, dec_code in ignored_alerts:
+            for alert, hex_code, dec_code in ignored_alerts[:MAX_ALERT_DETAILS]:
                 ref_disp = f"{hex_code} ({dec_code})" if dec_code else hex_code
                 ts = sanitize_text(alert.get("occurenceTime") or alert.get("occurrenceTime"), "n/a", 40)
                 loc = sanitize_text(alert.get("location"), "n/a", 64)
                 detail_txt = sanitize_text(alert.get("errorDetail") or alert.get("errorSection"), "n/a", 200)
                 details_lines.append(f"  [IGNORED] {ts} | {loc} | Ref: {ref_disp} | {detail_txt}")
+            if len(ignored_alerts) > MAX_ALERT_DETAILS:
+                details_lines.append(
+                    f"  ... and {len(ignored_alerts) - MAX_ALERT_DETAILS} more ignored SIM alert(s)"
+                )
         yield Result(state=State.OK, summary=msg, details="\n".join(details_lines))
         if truncated:
             yield Result(
@@ -228,7 +292,7 @@ def check_alerts(params: Mapping[str, Any], section: dict[str, Any]) -> CheckRes
     summary += " — " + "; ".join(top_snippets)
 
     details_lines = [f"Queried alert types: {', '.join(queried)}", ""]
-    for _st, bucket, alert, hex_code, dec_code in active_alerts:
+    for _st, bucket, alert, hex_code, dec_code in active_alerts[:MAX_ALERT_DETAILS]:
         ref_disp = f"{hex_code} ({dec_code})" if dec_code else hex_code
         ts = sanitize_text(alert.get("occurenceTime") or alert.get("occurrenceTime"), "n/a", 40)
         loc = sanitize_text(alert.get("location") or alert.get("alertSourceType"), "n/a", 64)
@@ -239,16 +303,24 @@ def check_alerts(params: Mapping[str, Any], section: dict[str, Any]) -> CheckRes
         if parts_txt:
             line += f" | Possible failure parts: {parts_txt}"
         details_lines.append(line)
+    if len(active_alerts) > MAX_ALERT_DETAILS:
+        details_lines.append(
+            f"... and {len(active_alerts) - MAX_ALERT_DETAILS} more active SIM alert(s)"
+        )
 
     if ignored_alerts:
         details_lines.append("")
         details_lines.append("Ignored SIM Alerts:")
-        for alert, hex_code, dec_code in ignored_alerts:
+        for alert, hex_code, dec_code in ignored_alerts[:MAX_ALERT_DETAILS]:
             ref_disp = f"{hex_code} ({dec_code})" if dec_code else hex_code
             ts = sanitize_text(alert.get("occurenceTime") or alert.get("occurrenceTime"), "n/a", 40)
             loc = sanitize_text(alert.get("location"), "n/a", 64)
             detail_txt = sanitize_text(alert.get("errorDetail") or alert.get("errorSection"), "n/a", 200)
             details_lines.append(f"  [IGNORED] {ts} | Loc: {loc} | SIM: {ref_disp} | {detail_txt}")
+        if len(ignored_alerts) > MAX_ALERT_DETAILS:
+            details_lines.append(
+                f"  ... and {len(ignored_alerts) - MAX_ALERT_DETAILS} more ignored SIM alert(s)"
+            )
 
     yield Result(state=worst_state, summary=summary, details="\n".join(details_lines))
     if truncated:
@@ -269,6 +341,7 @@ check_plugin_hitachi_vsp_rest_alerts = CheckPlugin(
         "state_serious": 2,
         "state_moderate": 1,
         "state_service": 1,
+        "state_permission_denied": 0,
         "ignore_reference_codes": [],
     },
 )

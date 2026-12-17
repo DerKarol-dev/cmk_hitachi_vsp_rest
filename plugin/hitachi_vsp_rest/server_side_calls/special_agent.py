@@ -1,3 +1,5 @@
+# Copyright (C) 2026 DerKarol
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Server-side call definition for the Hitachi VSP REST API special agent."""
 
 from __future__ import annotations
@@ -22,16 +24,23 @@ class HitachiVSPParams(BaseModel):
     port: int = 443
     verify_ssl: bool = True
     tls_min_version: Literal["tls12", "tls13", "legacy"] = "tls12"
+    api_mode: Literal["auto", "classic", "vsp_one_simple"] = "auto"
     address_source: Literal["hostname", "ip"] = "hostname"
     dns_domain: str | None = None
     custom_host: str | None = None
     secondary_host: str | None = None
+    auto_failover: bool = False
     storage_device_id: str | None = None
     timeout: int = 15
     max_runtime: int = 50
     max_sessions: int = 2
     alert_types: Sequence[str] | None = None
     sections: Sequence[str] | None = None
+    fetch_port_logins: bool = False
+    check_mgmt_reachability: bool = False
+    mgmt_reachability_port: int = 443
+    mgmt_reachability_timeout: int = 3
+    mgmt_reachability_targets: Sequence[str] | None = None
 
 
 def _resolve_target_host(params: HitachiVSPParams, host_config: HostConfig) -> str:
@@ -61,6 +70,7 @@ def _generate_special_agent_commands(
         f"--protocol={params.protocol}",
         f"--port={params.port}",
         f"--tls-min-version={params.tls_min_version}",
+        f"--api-mode={params.api_mode}",
         f"--timeout={params.timeout}",
         f"--max-runtime={params.max_runtime}",
         f"--max-sessions={params.max_sessions}",
@@ -72,6 +82,9 @@ def _generate_special_agent_commands(
     if params.secondary_host and params.secondary_host.strip():
         args.append(f"--secondary-host={params.secondary_host.strip()}")
 
+    if params.auto_failover:
+        args.append("--auto-failover")
+
     if params.storage_device_id and params.storage_device_id.strip():
         args.append(f"--storage-device-id={params.storage_device_id.strip()}")
 
@@ -80,6 +93,20 @@ def _generate_special_agent_commands(
 
     if params.sections:
         args.append(f"--sections={','.join(params.sections)}")
+
+    if params.fetch_port_logins:
+        args.append("--fetch-port-logins")
+
+    if params.check_mgmt_reachability:
+        args.extend(
+            [
+                "--check-mgmt-reachability",
+                f"--mgmt-reachability-port={params.mgmt_reachability_port}",
+                f"--mgmt-reachability-timeout={params.mgmt_reachability_timeout}",
+            ]
+        )
+        if params.mgmt_reachability_targets:
+            args.append(f"--mgmt-reachability-targets={','.join(params.mgmt_reachability_targets)}")
 
     args.extend(["--", _resolve_target_host(params, host_config)])
 

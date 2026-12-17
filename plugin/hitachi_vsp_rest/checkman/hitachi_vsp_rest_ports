@@ -1,0 +1,24 @@
+title: Hitachi VSP (REST API): FC / Host Ports
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This optional check monitors Fibre Channel, iSCSI, and NVMe/TCP host ports
+ of Hitachi VSP storage systems (G-series, E-series, G1500 via CM, and VSP One
+ Block) via the native REST API.
+
+ It reports port type, configured speed, WWN, port attributes (TAR/MCU/RCU/ELUN),
+ and — when {fetch_port_logins} is enabled — the number of actively logged-in
+ host initiators, resolved host group names (via {/host-groups}) and host modes,
+ as well as HW/SW Inventory tracking under {hardware.storage.host_logins}. If all
+ expected host logins disappear on a previously active port, the service reports
+ a configurable state (default: WARN).
+
+item:
+ The storage port identifier (for example {CL1-A} or {CL2-A}).
+
+discovery:
+ Disabled by default unless the optional {ports} section is enabled in the
+ Special Agent rule. One service {FC Port <portId>} is created per matching
+ storage port (configurable via {Hitachi VSP REST FC / Host Port & Host Login Discovery}).

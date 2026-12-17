@@ -12,7 +12,8 @@ description:
  abnormal, or blocked units report {CRIT}.
 
 item:
- The PSU location identifier (for example {CBX-0-PSU-1} or {DKU-0-PSU-1}).
+ The PSU location identifier (for example {DKCPS1}, {DKCPS01}, {CBX-0-PSU-1},
+ or {DKU-0-PSU-1}).
 
 discovery:
  One service {PSU <location>} is created per installed power supply unit.

@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in hitachi_vsp_rest
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please make sure you remove any passwords, session tokens, internal hostnames, or serial numbers before posting logs.
+  - type: input
+    id: plugin_version
+    attributes:
+      label: Plugin Version
+      placeholder: e.g. 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: checkmk_version
+    attributes:
+      label: Checkmk Version & Edition
+      placeholder: e.g. 2.3.0p30 Raw / 2.5.0p20 Community
+    validations:
+      required: true
+  - type: input
+    id: vsp_version
+    attributes:
+      label: Hitachi VSP Model & Microcode / CM Version
+      placeholder: e.g. VSP G350 / E790 / VSP One B26 / G1500, DKC Microcode 88-08-21/00 (embedded GUM or external CM)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description of the Bug
+      description: What happened vs. what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized Debug Output / Crash Report
+      description: Output of `cmk -nv <host>` or agent `--debug` (redact hostnames/serials if needed).
+      render: shell
+    validations:
+      required: false

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 DerKarol
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Special Agent ruleset for Hitachi VSP REST API (Hardware & SIM Monitoring)."""
 
 from __future__ import annotations
@@ -25,10 +27,11 @@ def _parameter_form() -> Dictionary:
     return Dictionary(
         title=Title("Hitachi VSP (REST API — Hardware & SIMs)"),
         help_text=Help(
-            "Monitors hardware health and SIM alerts (Service Information Messages) of "
-            "Hitachi VSP G350 / G370 / G700 / G900 / E-series storage systems via the "
-            "native embedded GUM Platform REST API (/ConfigurationManager/v1) — no external "
-            "Ops Center Configuration Manager and no raidcom/CCI server required. "
+            "Monitors hardware health, SIM alerts (Service Information Messages), and optional "
+            "FC/Host port logins & management reachability of Hitachi VSP storage systems "
+            "(G350 / G370 / G700 / G900 / E590 / E790 / E990 / VSP One Block B24 / B26 / B28 "
+            "via embedded REST API, as well as VSP G1000 / G1500 / F1500 / 5000 via an external "
+            "Ops Center API Configuration Manager). "
             "IMPORTANT: Always restrict this rule under Conditions (e.g. Explicit hosts, "
             "a dedicated Folder, or Host tags/labels) to your Hitachi VSP hosts! "
             "Without a host condition, Checkmk will apply this special agent to all "
@@ -41,7 +44,8 @@ def _parameter_form() -> Dictionary:
                     title=Title("Username"),
                     help_text=Help(
                         "Read-only REST API user account on the Hitachi VSP storage system "
-                        "(e.g. Storage Administrator (View Only))."
+                        "(role 'Storage Administrator (View Only)' assigned to All Resource Groups "
+                        "is sufficient on G-series, E-series, and VSP One Block)."
                     ),
                     custom_validate=(validators.LengthInRange(min_value=1),),
                 ),
@@ -77,8 +81,9 @@ def _parameter_form() -> Dictionary:
                 parameter_form=Integer(
                     title=Title("TCP Port"),
                     help_text=Help(
-                        "Default HTTPS port for the embedded VSP G350 GUM REST API is 443. "
-                        "Use 23451 if connecting via an external Ops Center Configuration Manager."
+                        "Default HTTPS port for embedded GUM / VSP One Block REST API is 443. "
+                        "Use 23451 if connecting via an external Hitachi Ops Center API "
+                        "Configuration Manager (e.g. for VSP G1500 / F1500 / VSP 5000)."
                     ),
                     prefill=DefaultValue(443),
                     custom_validate=(validators.NumberInRange(min_value=1, max_value=65535),),
@@ -111,6 +116,33 @@ def _parameter_form() -> Dictionary:
                         SingleChoiceElement(
                             name="legacy",
                             title=Title("Legacy / Allow older TLS versions (testing only)"),
+                        ),
+                    ],
+                ),
+            ),
+            "api_mode": DictElement(
+                required=False,
+                parameter_form=SingleChoice(
+                    title=Title("Hitachi REST API flavor"),
+                    help_text=Help(
+                        "'Auto-detect' tries the classic Platform REST API (/ConfigurationManager/v1, "
+                        "supported by VSP G/E-series, VSP G1500 via CM, and VSP One B20) and falls back "
+                        "automatically to the VSP One Block Administrator Simple API "
+                        "(/ConfigurationManager/simple/v1) if needed."
+                    ),
+                    prefill=DefaultValue("auto"),
+                    elements=[
+                        SingleChoiceElement(
+                            name="auto",
+                            title=Title("Auto-detect (/ConfigurationManager/v1 with VSP One /simple/v1 fallback)"),
+                        ),
+                        SingleChoiceElement(
+                            name="classic",
+                            title=Title("Classic Platform REST API (/ConfigurationManager/v1)"),
+                        ),
+                        SingleChoiceElement(
+                            name="vsp_one_simple",
+                            title=Title("VSP One Block Simple REST API (/ConfigurationManager/simple/v1)"),
                         ),
                     ],
                 ),
@@ -167,7 +199,7 @@ def _parameter_form() -> Dictionary:
                     custom_validate=(
                         validators.LengthInRange(min_value=1, max_value=253),
                         validators.MatchRegex(
-                            regex=r"^[A-Za-z0-9\[][A-Za-z0-9.:_\-\[\]]*$",
+                            regex=r"^[A-Za-z0-9\[][A-Za-z0-9.:\-\[\]]*$",
                             error_msg=Message("Enter a valid hostname, FQDN, or IP address without spaces or URL prefixes."),
                         ),
                     ),
@@ -185,10 +217,26 @@ def _parameter_form() -> Dictionary:
                     custom_validate=(
                         validators.LengthInRange(min_value=1, max_value=253),
                         validators.MatchRegex(
-                            regex=r"^[A-Za-z0-9\[][A-Za-z0-9.:_\-\[\]]*$",
+                            regex=r"^[A-Za-z0-9\[][A-Za-z0-9.:\-\[\]]*$",
                             error_msg=Message("Enter a valid hostname, FQDN, or IP address without spaces or URL prefixes."),
                         ),
                     ),
+                ),
+            ),
+            "auto_failover": DictElement(
+                required=False,
+                parameter_form=BooleanChoice(
+                    title=Title("Automatic CTL1 -> CTL2 failover via API-discovered peer IP (optional)"),
+                    label=Label(
+                        "Automatically remember the API-reported CTL2 IP in Checkmk's cache and fail over if CTL1 is unreachable"
+                    ),
+                    help_text=Help(
+                        "Disabled by default. Allows a single WATO rule without static controller IPs "
+                        "to automatically fail over from CTL1 to CTL2 on VSP G-series and E-series arrays "
+                        "(VSP One Block arrays using a Cluster IP already handle failover natively). "
+                        "Requires port 443 reachability to CTL2 (and IP SANs on CTL2 certificates when TLS verification is enabled)."
+                    ),
+                    prefill=DefaultValue(False),
                 ),
             ),
             "storage_device_id": DictElement(
@@ -249,6 +297,12 @@ def _parameter_form() -> Dictionary:
                         "Select which Hitachi VSP alert categories to poll via /alerts?type=... "
                         "(unsupported types on a given firmware are skipped automatically)."
                     ),
+                    custom_validate=(
+                        validators.LengthInRange(
+                            min_value=1,
+                            error_msg=Message("Select at least one SIM alert location to query."),
+                        ),
+                    ),
                     prefill=DefaultValue(["CTL1", "CTL2", "DKC", "DKU"]),
                     elements=[
                         MultipleChoiceElement(name="CTL1", title=Title("Controller 1 (CTL1)")),
@@ -262,7 +316,16 @@ def _parameter_form() -> Dictionary:
                 required=False,
                 parameter_form=MultipleChoice(
                     title=Title("Hardware & SIM sections to fetch"),
-                    help_text=Help("Select which hardware monitoring sections the special agent collects."),
+                    help_text=Help(
+                        "Select which monitoring sections the special agent collects. "
+                        "FC / Host Ports & Host Logins are opt-in and disabled by default."
+                    ),
+                    custom_validate=(
+                        validators.LengthInRange(
+                            min_value=1,
+                            error_msg=Message("Select at least one section to fetch."),
+                        ),
+                    ),
                     prefill=DefaultValue(["system", "components", "drives", "alerts"]),
                     elements=[
                         MultipleChoiceElement(name="system", title=Title("Storage System & Controller Failover")),
@@ -272,6 +335,84 @@ def _parameter_form() -> Dictionary:
                         ),
                         MultipleChoiceElement(name="drives", title=Title("Physical Drives")),
                         MultipleChoiceElement(name="alerts", title=Title("SIM Alerts (Service Information Messages)")),
+                        MultipleChoiceElement(
+                            name="ports",
+                            title=Title("FC / Host Ports (optional, disabled by default)"),
+                        ),
+                    ],
+                ),
+            ),
+            "fetch_port_logins": DictElement(
+                required=False,
+                parameter_form=BooleanChoice(
+                    title=Title("Fetch per-port host login status (?detailInfoType=logins, optional)"),
+                    label=Label(
+                        "Query active host WWN / initiator logins per storage port (needed for Storage Host Login checks)"
+                    ),
+                    help_text=Help(
+                        "Disabled by default. Only applies when the 'FC / Host Ports' section is enabled. "
+                        "Note: On some VSP G-series firmwares (e.g. G350), '?detailInfoType=logins' can "
+                        "take longer or time out; leave disabled if you only need port configuration/WWNs "
+                        "(SFP link status is already included automatically under 'components')."
+                    ),
+                    prefill=DefaultValue(False),
+                ),
+            ),
+            "check_mgmt_reachability": DictElement(
+                required=False,
+                parameter_form=BooleanChoice(
+                    title=Title("Verify controller / SVP management TCP reachability (optional)"),
+                    label=Label(
+                        "Actively probe TCP connectivity to CTL1, CTL2, and/or SVP management IPs"
+                    ),
+                    help_text=Help(
+                        "Disabled by default. When enabled, performs a lightweight TCP connect probe "
+                        "from Checkmk to each selected management endpoint (e.g. to detect a down "
+                        "CTL2 or SVP management network link before a controller failover happens). "
+                        "Leave disabled if CTL IPs are on an isolated internal maintenance network."
+                    ),
+                    prefill=DefaultValue(False),
+                ),
+            ),
+            "mgmt_reachability_port": DictElement(
+                required=False,
+                parameter_form=Integer(
+                    title=Title("TCP port for management reachability probe"),
+                    help_text=Help(
+                        "TCP port tested on CTL1 / CTL2 / SVP (default: 443 for HTTPS GUM/SVP; "
+                        "22 for SSH or 23451 for external Configuration Manager)."
+                    ),
+                    prefill=DefaultValue(443),
+                    custom_validate=(validators.NumberInRange(min_value=1, max_value=65535),),
+                ),
+            ),
+            "mgmt_reachability_timeout": DictElement(
+                required=False,
+                parameter_form=Integer(
+                    title=Title("TCP timeout for management reachability probe (seconds)"),
+                    prefill=DefaultValue(3),
+                    custom_validate=(validators.NumberInRange(min_value=1, max_value=15),),
+                ),
+            ),
+            "mgmt_reachability_targets": DictElement(
+                required=False,
+                parameter_form=MultipleChoice(
+                    title=Title("Management endpoints to probe"),
+                    help_text=Help(
+                        "Select which management endpoints are probed when TCP reachability "
+                        "probing is enabled."
+                    ),
+                    custom_validate=(
+                        validators.LengthInRange(
+                            min_value=1,
+                            error_msg=Message("Select at least one management endpoint to probe."),
+                        ),
+                    ),
+                    prefill=DefaultValue(["CTL1", "CTL2"]),
+                    elements=[
+                        MultipleChoiceElement(name="CTL1", title=Title("Controller 1 (CTL1)")),
+                        MultipleChoiceElement(name="CTL2", title=Title("Controller 2 (CTL2)")),
+                        MultipleChoiceElement(name="SVP", title=Title("Service Processor (SVP)")),
                     ],
                 ),
             ),

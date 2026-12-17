@@ -13,12 +13,17 @@ htmlcov/
 venv/
 env.local/
 
-# Built MKP packages
+# Built MKP packages & checksums
 *.mkp
+*.mkp.sha256
 dist/*.mkp
+dist/*.sha256
 
-# Local working notes & OS/editor artifacts
+# Local working notes, anonymized dumps & OS/editor artifacts
 STATUS.md
+*dump*.txt
+*dump*.json
+env/*dump*
 .DS_Store
 Thumbs.db
 *.swp

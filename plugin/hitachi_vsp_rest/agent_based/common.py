@@ -1,3 +1,5 @@
+# Copyright (C) 2026 DerKarol
+# SPDX-License-Identifier: GPL-2.0-or-later
 """Shared helpers for Hitachi VSP REST-API agent-based check plugins."""
 
 from __future__ import annotations
@@ -119,7 +121,7 @@ def ensure_dict_list(raw: Any) -> list[dict[str, Any]]:
 
 
 def safe_float(value: Any) -> float | None:
-    if value is None or value == "":
+    if value is None or value == "" or isinstance(value, bool):
         return None
     try:
         parsed = float(value)
@@ -207,13 +209,17 @@ def normalize_ref_code(raw_code: Any) -> tuple[str, str]:
     if raw_code is None or raw_code == "":
         return ("unknown", "")
     if isinstance(raw_code, int) and not isinstance(raw_code, bool):
+        if raw_code < 0:
+            return (str(raw_code), "")
         return (f"0x{raw_code:06X}", str(raw_code))
     text = str(raw_code).strip()
-    if not text:
-        return ("unknown", "")
+    if not text or text.startswith("-"):
+        return (text or "unknown", "")
     if text.lower().startswith("0x"):
         try:
             num = int(text, 16)
+            if num < 0:
+                return (text, "")
             return (f"0x{num:06X}", str(num))
         except ValueError:
             return (text.upper(), "")
@@ -222,28 +228,71 @@ def normalize_ref_code(raw_code: Any) -> tuple[str, str]:
         return (f"0x{num:06X}", str(num))
     try:
         num = int(text, 16)
+        if num < 0:
+            return (text, "")
         return (f"0x{num:06X}", str(num))
     except ValueError:
         return (text, "")
 
 
-def ref_code_matches_ignore(raw_code: Any, ignore_codes: set[str]) -> bool:
+def normalize_ignore_codes(ignore_codes: set[str] | frozenset[str] | list[str]) -> frozenset[str]:
+    """Pre-normalize configured SIM ignore codes once into a fast lookup set."""
+    normalized: set[str] = set()
+    for entry in ignore_codes:
+        norm = str(entry).strip().lower()
+        if not norm:
+            continue
+        normalized.add(norm)
+        stripped = norm.removeprefix("0x")
+        normalized.add(stripped)
+        normalized.add(stripped.lstrip("0") or "0")
+    return frozenset(normalized)
+
+
+def ref_code_matches_ignore(
+    raw_code: Any,
+    ignore_codes: set[str] | frozenset[str],
+    *,
+    precomputed_ref: tuple[str, str] | None = None,
+    normalized_ignore: frozenset[str] | None = None,
+) -> bool:
     """Check whether a SIM referenceCode matches any user-configured ignore entry (hex or decimal)."""
-    if not ignore_codes:
+    norm_set = normalized_ignore if normalized_ignore is not None else normalize_ignore_codes(ignore_codes)
+    if not norm_set:
         return False
-    hex_str, dec_str = normalize_ref_code(raw_code)
+    hex_str, dec_str = precomputed_ref if precomputed_ref is not None else normalize_ref_code(raw_code)
+    hex_low = hex_str.lower()
+    hex_bare = hex_low.removeprefix("0x")
     candidates = {
         str(raw_code).strip().lower(),
-        hex_str.lower(),
-        hex_str.lower().removeprefix("0x"),
-        hex_str.lower().removeprefix("0x").lstrip("0") or "0",
+        hex_low,
+        hex_bare,
+        hex_bare.lstrip("0") or "0",
     }
     if dec_str:
         candidates.add(dec_str.lower())
-    for entry in ignore_codes:
-        norm = entry.strip().lower()
-        if not norm:
-            continue
-        if norm in candidates or norm.removeprefix("0x") in candidates:
-            return True
-    return False
+    return not candidates.isdisjoint(norm_set)
+
+
+def extract_login_identifier(login: dict[str, Any]) -> str:
+    """Extract and sanitize a host initiator identifier (FC WWN or iSCSI IQN)."""
+    raw = (
+        login.get("loginWwn")
+        or login.get("loginIscsiName")
+        or login.get("wwn")
+        or ""
+    )
+    return sanitize_text(raw, "", 96)
+
+
+def format_host_group(login: dict[str, Any]) -> str:
+    """Format resolved host group name and ID (e.g. 'esxi-cluster01 (CL1-A,1)')."""
+    hg_name = sanitize_text(login.get("hostGroupName"), "", 64)
+    hg_id = sanitize_text(login.get("hostGroupId"), "", 32)
+    if hg_name == "-":
+        hg_name = ""
+    if hg_id == "-":
+        hg_id = ""
+    if hg_name and hg_id and hg_name != hg_id:
+        return f"{hg_name} ({hg_id})"
+    return hg_name or hg_id or "-"

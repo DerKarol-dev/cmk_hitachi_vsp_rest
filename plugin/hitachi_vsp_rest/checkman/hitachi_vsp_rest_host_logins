@@ -1,0 +1,24 @@
+title: Hitachi VSP (REST API): Individual Storage Host Logins
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This opt-in check monitors individual host initiator logins (FC WWNs or iSCSI
+ names) on Hitachi VSP storage ports via the native REST API.
+
+ It reports {OK} while the host initiator is actively logged into the storage
+ port (including resolved host group name and host mode via {/host-groups}) and
+ switches to a configurable alert state (default: {CRIT}) if the host path goes
+ offline or disappears from the storage port. If login data is temporarily
+ unavailable (for example after a timeout fallback), it reports {UNKNOWN}.
+
+item:
+ The port and host initiator label (for example {CL1-A esxi01 (C05076087D5A0012)}).
+
+discovery:
+ Disabled by default. Requires enabling the optional {ports} section in the
+ Special Agent rule AND enabling {Discover individual Storage Host Login services}
+ in the discovery rule {Hitachi VSP REST FC / Host Port & Host Login Discovery}.
+ By default, only initiators that are actively logged in during discovery are
+ created as services.

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 DerKarol
+# SPDX-License-Identifier: GPL-2.0-or-later
 """HW/SW Inventory plugin for Hitachi VSP REST API (System, Controllers, Drive Boxes, Drives)."""
 
 from typing import Any
@@ -10,20 +12,26 @@ from cmk.agent_based.v2 import (
 )
 
 from cmk_addons.plugins.hitachi_vsp_rest.agent_based.common import (
+    ensure_dict_list,
+    extract_login_identifier,
     is_not_installed,
+    safe_bool,
     sanitize_text,
 )
 
 
-def _opt_str(value: Any, max_len: int = 80) -> str | None:
+def _opt_str(value: Any, max_len: int = 80, *, strip_dash: bool = False) -> str | None:
     cleaned = sanitize_text(value, "", max_len)
-    return cleaned if cleaned else None
+    if not cleaned or (strip_dash and cleaned == "-"):
+        return None
+    return cleaned
 
 
 def inventory_hitachi_vsp_rest(
     section_hitachi_vsp_rest_system: dict[str, Any] | None,
     section_hitachi_vsp_rest_components: dict[str, dict[str, dict[str, Any]]] | None,
     section_hitachi_vsp_rest_drives: dict[str, dict[str, Any]] | None,
+    section_hitachi_vsp_rest_ports: dict[str, dict[str, Any]] | None,
 ) -> InventoryResult:
     if section_hitachi_vsp_rest_system:
         sys_info = section_hitachi_vsp_rest_system
@@ -99,6 +107,52 @@ def inventory_hitachi_vsp_rest(
                 },
             )
 
+    if section_hitachi_vsp_rest_ports:
+        seen_logins: dict[tuple[str, str], tuple[dict[str, Any], bool]] = {}
+        for port_id, port in sorted(section_hitachi_vsp_rest_ports.items()):
+            raw_attrs = port.get("portAttributes")
+            if isinstance(raw_attrs, list):
+                attrs_str = ", ".join(s for a in raw_attrs if (s := sanitize_text(a, "", 24)))
+            else:
+                attrs_str = sanitize_text(raw_attrs, "", 64)
+            yield TableRow(
+                path=["hardware", "storage", "ports"],
+                key_columns={"port_id": port_id},
+                inventory_columns={
+                    "type": _opt_str(port.get("portType"), 32),
+                    "speed": _opt_str(port.get("portSpeed"), 24),
+                    "wwn": _opt_str(port.get("wwn"), 48),
+                    "attributes": attrs_str or None,
+                },
+            )
+            for lg in ensure_dict_list(port.get("logins")):
+                ident = extract_login_identifier(lg)
+                if not ident:
+                    continue
+                is_online = safe_bool(lg.get("isLoggedIn"), False)
+                login_key = (port_id, ident)
+                prev = seen_logins.get(login_key)
+                if prev is None or (is_online and not prev[1]):
+                    seen_logins[login_key] = (lg, is_online)
+
+        for (port_id, ident), (lg, is_online) in sorted(seen_logins.items()):
+            yield TableRow(
+                path=["hardware", "storage", "host_logins"],
+                key_columns={
+                    "port_id": port_id,
+                    "initiator": ident,
+                },
+                inventory_columns={
+                    "nickname": _opt_str(lg.get("wwnNickName"), 64, strip_dash=True),
+                    "host_group": _opt_str(lg.get("hostGroupName") or lg.get("hostGroupId"), 64, strip_dash=True),
+                    "host_group_id": _opt_str(lg.get("hostGroupId"), 32, strip_dash=True),
+                    "host_mode": _opt_str(lg.get("hostMode"), 32, strip_dash=True),
+                },
+                status_columns={
+                    "state": "Online" if is_online else "Offline",
+                },
+            )
+
 
 inventory_plugin_hitachi_vsp_rest = InventoryPlugin(
     name="hitachi_vsp_rest",
@@ -106,6 +160,7 @@ inventory_plugin_hitachi_vsp_rest = InventoryPlugin(
         "hitachi_vsp_rest_system",
         "hitachi_vsp_rest_components",
         "hitachi_vsp_rest_drives",
+        "hitachi_vsp_rest_ports",
     ],
     inventory_function=inventory_hitachi_vsp_rest,
 )

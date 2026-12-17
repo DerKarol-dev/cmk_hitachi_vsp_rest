@@ -6,14 +6,18 @@ distribution: hitachi_vsp_rest
 description:
  This check monitors general system information and management controller
  connectivity of Hitachi Virtual Storage Platform (VSP G350 / G370 / G700 /
- G900 / E-series) arrays via the native embedded GUM Platform REST API
- (/ConfigurationManager/v1) or an external Ops Center Configuration Manager.
+ G900 / E590 / E790 / E990 / VSP One Block B24 / B26 / B28) arrays via the
+ native embedded GUM REST API (/ConfigurationManager/v1 with automatic fallback
+ to VSP One /ConfigurationManager/simple/v1) or an external Ops Center
+ Configuration Manager (VSP G1000 / G1500 / F1500 / 5000).
 
  It reports the storage model, serial number, Storage Device ID, DKC/SVOS
- microcode version, and connected controller endpoint. When a secondary
- controller (CTL2) is configured and automatic failover from CTL1 to CTL2
- occurs, the service reports a configurable state (default: WARN) and shows
- the primary controller error in the service details.
+ microcode version, connected controller endpoint, active controller
+ ({ctlLocation}), UPS mode, VSP One {health-status} summaries, and system power
+ consumption (in Watts, with performance metric/graph). When a static secondary
+ controller (CTL2) or optional auto-failover peer cache is configured and
+ failover from CTL1 to CTL2 occurs, the service reports a configurable state
+ (default: WARN) and shows the primary controller error in the service details.
 
 discovery:
  One service {Storage System} is created if storage system metadata is returned

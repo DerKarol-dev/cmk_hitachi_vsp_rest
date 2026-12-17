@@ -4,18 +4,11 @@ from __future__ import annotations
 
 import io
 import json
-import pathlib
-import ssl
-import subprocess
-import threading
 from contextlib import redirect_stdout
-from http.server import ThreadingHTTPServer
 from typing import Any
 
-import pytest
 import requests
 
-import app as sim_app
 from cmk.agent_based.v2 import State
 from cmk_addons.plugins.hitachi_vsp_rest.agent_based import (
     drives,
@@ -24,55 +17,6 @@ from cmk_addons.plugins.hitachi_vsp_rest.agent_based import (
     system_alerts,
 )
 from cmk_addons.plugins.hitachi_vsp_rest.special_agents import agent_hitachi_vsp_rest
-from profiles import StorageProfile
-
-
-def _generate_self_signed_cert(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
-    cert = tmp_path / "server.crt"
-    key = tmp_path / "server.key"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-x509",
-            "-newkey",
-            "rsa:2048",
-            "-nodes",
-            "-keyout",
-            str(key),
-            "-out",
-            str(cert),
-            "-days",
-            "1",
-            "-subj",
-            "/CN=127.0.0.1",
-        ],
-        check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    return cert, key
-
-
-@pytest.fixture()
-def hitachi_sim_server(tmp_path: pathlib.Path) -> Any:
-    cert, key = _generate_self_signed_cert(tmp_path)
-    sim_app.profile = StorageProfile("vsp_g700", "healthy")
-    sim_app.active_sessions.clear()
-
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), sim_app.HitachiVSPRESTHandler)
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    ctx.load_cert_chain(certfile=str(cert), keyfile=str(key))
-    httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
-    port = httpd.server_address[1]
-
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield port, sim_app
-    finally:
-        httpd.shutdown()
-        httpd.server_close()
 
 
 def _parse_agent_sections(stdout_text: str) -> dict[str, Any]:
@@ -141,7 +85,7 @@ def test_simulator_end_to_end_healthy_and_scenarios(hitachi_sim_server: Any) -> 
     assert all(r.state == State.OK for r in drv_res)
 
     # Check inventory runs cleanly
-    inv_items = list(inventory.inventory_hitachi_vsp_rest(sys_sec, comp_sec, drv_sec))
+    inv_items = list(inventory.inventory_hitachi_vsp_rest(sys_sec, comp_sec, drv_sec, None))
     assert len(inv_items) > 0
 
     # Switch scenario to critical via HTTP endpoint and re-run special agent

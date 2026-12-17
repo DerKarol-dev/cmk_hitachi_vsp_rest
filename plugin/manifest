@@ -1,15 +1,20 @@
 {'author': 'DerKarol',
- 'description': 'Hardware health and SIM (Service Information Message) '
-                'monitoring for Hitachi Virtual Storage Platform (VSP G350 / '
-                'G370 / G700 / G900 / E-series) via the native embedded GUM '
-                'Platform REST API (/ConfigurationManager/v1) — no external '
-                'Ops Center Configuration Manager, no raidcom/CCI server, and '
-                'no SNMP required. Includes automatic CTL1 -> CTL2 controller '
-                'failover, clean session login/logout, Storage System status, '
-                'SIM Alerts with configurable severity mapping & ignore codes, '
-                'Controllers, Power Supplies, Fans, Cache Backup Modules / '
-                'Batteries, Drive Boxes, Physical Drives, and HW/SW Inventory.',
- 'download_url': '',
+ 'description': 'Hardware health, SIM (Service Information Message), and '
+                'optional FC/Host port & management reachability monitoring for '
+                'Hitachi Virtual Storage Platform (VSP G350 / G370 / G700 / '
+                'G900 / E590 / E790 / E990 / VSP One Block B24 / B26 / B28 via '
+                'native embedded REST API, plus VSP G200–G800 / G1000 / G1500 / '
+                'F1500 / 5000 via Ops Center Configuration Manager) — no '
+                'raidcom/CCI server and no SNMP required. Supports '
+                '/ConfigurationManager/v1 and automatic VSP One '
+                '/ConfigurationManager/simple/v1 fallback, CTL1 -> CTL2 '
+                'failover, clean session login/logout, Storage System (with '
+                'power consumption), SIM Alerts, Controllers, PSUs, Fans, '
+                'Cache Backup Modules / Batteries, Drive Boxes, SFP '
+                'Transceivers, Physical Drives, optional FC/Host Ports & Host '
+                'Logins (with host group resolution), optional Management TCP '
+                'Reachability, and HW/SW Inventory.',
+ 'download_url': 'https://github.com/DerKarol-dev/cmk_hitachi_vsp_rest',
  'files': {'cmk_addons_plugins': ['hitachi_vsp_rest/__init__.py',
                                   'hitachi_vsp_rest/libexec/agent_hitachi_vsp_rest',
                                   'hitachi_vsp_rest/special_agents/__init__.py',
@@ -24,7 +29,11 @@
                                   'hitachi_vsp_rest/agent_based/system_alerts.py',
                                   'hitachi_vsp_rest/agent_based/hardware.py',
                                   'hitachi_vsp_rest/agent_based/drives.py',
+                                  'hitachi_vsp_rest/agent_based/ports.py',
+                                  'hitachi_vsp_rest/agent_based/mgmt_reachability.py',
                                   'hitachi_vsp_rest/agent_based/inventory.py',
+                                  'hitachi_vsp_rest/graphing/__init__.py',
+                                  'hitachi_vsp_rest/graphing/hitachi_vsp_rest.py',
                                   'hitachi_vsp_rest/checkman/hitachi_vsp_rest_alerts',
                                   'hitachi_vsp_rest/checkman/hitachi_vsp_rest_bkmfs',
                                   'hitachi_vsp_rest/checkman/hitachi_vsp_rest_boxes',
@@ -32,7 +41,11 @@
                                   'hitachi_vsp_rest/checkman/hitachi_vsp_rest_drives_individual',
                                   'hitachi_vsp_rest/checkman/hitachi_vsp_rest_drives_summary',
                                   'hitachi_vsp_rest/checkman/hitachi_vsp_rest_fans',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_host_logins',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_mgmt_reachability',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_ports',
                                   'hitachi_vsp_rest/checkman/hitachi_vsp_rest_psus',
+                                  'hitachi_vsp_rest/checkman/hitachi_vsp_rest_sfps',
                                   'hitachi_vsp_rest/checkman/hitachi_vsp_rest_system']},
  'name': 'hitachi_vsp_rest',
  'title': 'Hitachi VSP REST-API Hardware & SIM Monitoring',

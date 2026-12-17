@@ -4,16 +4,20 @@ catalog: hw/storagehw/hitachi
 license: GPLv2
 distribution: hitachi_vsp_rest
 description:
- This check monitors controller boards (CTL-1, CTL-2) of Hitachi VSP storage
- systems via the native REST API, including controller health status,
- temperature status, and embedded sub-boards (CHB, DKB, LANB).
+ This check monitors controller boards ({CTL1}/{CTL2} on VSP G/E-series,
+ {CTL01}/{CTL02} on VSP One Block) of Hitachi VSP storage systems via the
+ native REST API, including controller health status, temperature status,
+ backup charge (%), and rolled-up sub-boards (CHB, DKB, LANB), cache memory
+ modules (CMG), and cache flash modules (CFM).
 
  Components reporting {Normal}/{Good} are {OK}; degraded/warning states are
- {WARN}; failed, fault, or blocked states are {CRIT}. Sub-board issues are
- rolled up into the controller service state and listed in the details.
+ {WARN}; failed, fault, or blocked states are {CRIT}. Sub-board and cache
+ issues are rolled up into the controller service state and listed in the
+ details.
 
 item:
- The controller location identifier (for example {CTL-1} or {CTL-2}).
+ The controller location identifier (for example {CTL1}, {CTL2}, {CTL01}, or
+ {CTL02}).
 
 discovery:
  One service {Controller <location>} is created per installed controller board.

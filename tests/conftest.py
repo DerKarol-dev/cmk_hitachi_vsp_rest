@@ -11,9 +11,13 @@ from __future__ import annotations
 import dataclasses
 import enum
 import pathlib
+import ssl
+import subprocess
 import sys
+import threading
 import types
 from collections.abc import Callable, Iterable, Mapping
+from http.server import ThreadingHTTPServer
 from typing import Any
 
 import pytest
@@ -252,3 +256,54 @@ def _reset_value_store() -> None:
         store.clear()
     except Exception:
         pass
+
+
+def _generate_self_signed_cert(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
+    cert = tmp_path / "server.crt"
+    key = tmp_path / "server.key"
+    subprocess.run(
+        [
+            "openssl",
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-keyout",
+            str(key),
+            "-out",
+            str(cert),
+            "-days",
+            "1",
+            "-subj",
+            "/CN=127.0.0.1",
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return cert, key
+
+
+@pytest.fixture()
+def hitachi_sim_server(tmp_path: pathlib.Path) -> Any:
+    import app as sim_app
+    from profiles import StorageProfile
+
+    cert, key = _generate_self_signed_cert(tmp_path)
+    sim_app.profile = StorageProfile("vsp_g700", "healthy")
+    sim_app.active_sessions.clear()
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), sim_app.HitachiVSPRESTHandler)
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(certfile=str(cert), keyfile=str(key))
+    httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+    port = httpd.server_address[1]
+
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield port, sim_app
+    finally:
+        httpd.shutdown()
+        httpd.server_close()

@@ -1,0 +1,27 @@
+name: Feature Request
+description: Suggest a new hardware check, Hitachi VSP REST endpoint, or improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use Case / Problem
+      description: Describe what you want to monitor or improve.
+    validations:
+      required: true
+  - type: textarea
+    id: endpoint
+    attributes:
+      label: Relevant Hitachi VSP REST Endpoint / Schema (optional)
+      description: If applicable, mention the VSP model/microcode and REST endpoint (e.g. `/ConfigurationManager/v1/objects/storages/{id}/...`) plus an anonymized JSON example.
+      render: json
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Additional Context
+      description: Expected service name, states, or ruleset parameters.
+    validations:
+      required: false

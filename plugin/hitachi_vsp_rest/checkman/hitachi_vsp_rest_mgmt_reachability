@@ -1,0 +1,21 @@
+title: Hitachi VSP (REST API): Management Controller / SVP TCP Reachability
+agents: hitachi_vsp_rest
+catalog: hw/storagehw/hitachi
+license: GPLv2
+distribution: hitachi_vsp_rest
+description:
+ This optional check verifies active TCP reachability from the Checkmk server
+ to the Hitachi VSP management endpoints (CTL1, CTL2, and/or SVP) on a
+ configurable TCP port (default: 443).
+
+ It detects broken management LAN links or routing issues on the standby
+ controller (CTL2) or Service Processor (SVP) before an actual controller
+ failover occurs, and records the TCP connect latency as a metric.
+
+item:
+ The management endpoint name ({CTL1}, {CTL2}, or {SVP}).
+
+discovery:
+ Disabled by default. One service {Management Reachability <target>} is created
+ per probed target when {Verify controller / SVP management TCP reachability}
+ is enabled in the Special Agent rule.

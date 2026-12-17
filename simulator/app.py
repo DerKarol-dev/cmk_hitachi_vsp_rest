@@ -124,7 +124,35 @@ class HitachiVSPRESTHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/ConfigurationManager/v1/objects/storages":
+            if profile.meta.get("simple_only"):
+                self._send_json(404, _hitachi_error(path, "Use /ConfigurationManager/simple/v1 on this VSP One model."))
+                return
             self._send_json(200, profile.get_storages())
+            return
+
+        # VSP One Block Simple REST API (/ConfigurationManager/simple/v1/objects/...)
+        simple_prefix = "/ConfigurationManager/simple/v1/objects"
+        if path.startswith(simple_prefix + "/"):
+            token = _check_session_auth(self.headers.get("Authorization", ""))
+            if not token:
+                self._send_json(401, _hitachi_error(path, "Invalid or expired Session token."))
+                return
+            s_rel = path[len(simple_prefix) :].lstrip("/")
+            if s_rel in ("storage", "storages"):
+                self._send_json(200, profile.get_storage_detail())
+            elif s_rel == "health-status":
+                self._send_json(200, profile.get_health_status())
+            elif s_rel == "drives":
+                self._send_json(200, profile.get_simple_drives())
+            elif s_rel == "alerts":
+                self._send_json(200, profile.get_alerts("DKC"))
+            elif s_rel == "ports":
+                include_logins = "logins" in (query.get("detailInfoType", [""])[0] or "")
+                self._send_json(200, profile.get_ports(include_logins=include_logins or True))
+            elif s_rel == "host-groups":
+                self._send_json(200, profile.get_host_groups())
+            else:
+                self._send_json(404, _hitachi_error(path, f"Unsupported simple/v1 endpoint: {s_rel}"))
             return
 
         prefix = f"/ConfigurationManager/v1/objects/storages/{profile.storage_device_id}"
@@ -145,12 +173,24 @@ class HitachiVSPRESTHandler(BaseHTTPRequestHandler):
         if rel == "":
             self._send_json(200, profile.get_storage_detail())
         elif rel == "components/instance":
+            if (
+                profile.meta.get("g350_real_schema")
+                or profile.meta.get("e_series_real_schema")
+                or profile.meta.get("vsp_one_dkcs_schema")
+            ) and query.get("componentOption"):
+                self._send_json(404, _hitachi_error(path, "The API is not supported for the specified storage system."))
+                return
             self._send_json(200, profile.get_components())
         elif rel == "drives":
             self._send_json(200, profile.get_drives())
         elif rel == "alerts":
             alert_type = (query.get("type", ["DKC"])[0] or "DKC").upper()
             self._send_json(200, profile.get_alerts(alert_type))
+        elif rel == "ports":
+            include_logins = "logins" in (query.get("detailInfoType", [""])[0] or "")
+            self._send_json(200, profile.get_ports(include_logins=include_logins))
+        elif rel == "host-groups":
+            self._send_json(200, profile.get_host_groups())
         else:
             self._send_json(404, _hitachi_error(path, f"Unsupported endpoint: {rel}"))
 
@@ -171,7 +211,8 @@ class HitachiVSPRESTHandler(BaseHTTPRequestHandler):
             return
 
         sessions_path = f"/ConfigurationManager/v1/objects/storages/{profile.storage_device_id}/sessions"
-        if path != sessions_path:
+        simple_sessions_path = "/ConfigurationManager/simple/v1/objects/sessions"
+        if path not in (sessions_path, simple_sessions_path):
             self._send_json(404, _hitachi_error(path, "Unsupported POST endpoint."))
             return
 
@@ -195,8 +236,13 @@ class HitachiVSPRESTHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
         sessions_prefix = f"/ConfigurationManager/v1/objects/storages/{profile.storage_device_id}/sessions/"
+        simple_sessions_prefix = "/ConfigurationManager/simple/v1/objects/sessions/"
 
-        if not path.startswith(sessions_prefix):
+        if path.startswith(sessions_prefix):
+            sess_id_str = path[len(sessions_prefix) :]
+        elif path.startswith(simple_sessions_prefix):
+            sess_id_str = path[len(simple_sessions_prefix) :]
+        else:
             self._send_json(404, _hitachi_error(path, "Unsupported DELETE endpoint."))
             return
 
@@ -205,7 +251,6 @@ class HitachiVSPRESTHandler(BaseHTTPRequestHandler):
             self._send_json(401, _hitachi_error(path, "Invalid or expired Session token."))
             return
 
-        sess_id_str = path[len(sessions_prefix) :]
         with sessions_lock:
             info = active_sessions.get(token)
             if info and str(info["sessionId"]) == sess_id_str:

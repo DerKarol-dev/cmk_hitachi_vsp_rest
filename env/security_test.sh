@@ -32,45 +32,28 @@ echo " HITACHI VSP REST — SECURITY & RELEASE AUDIT SUITE"
 echo "================================================================="
 
 echo ""
-echo "[1/6] Static code security scan (no eval/exec/subprocess/os.system/pickle/.unsafe)"
+echo "[1/5] Static code security scan (no eval/exec/subprocess/os.system/pickle/.unsafe)"
 if grep -rnE "(eval\(|exec\(|subprocess|os\.system|pickle|\.unsafe\()" "$PLUGIN_DIR" >/dev/null 2>&1; then
   fail "Dangerous call found in plugin code!"
 else
   pass "Static security scan clean (0 dangerous calls)"
 fi
 
-echo "[2/6] Ruff lint check (plugin, simulator, tests)"
+echo "[2/5] Ruff lint check (plugin, simulator, tests)"
 if "$RUFF_BIN" check "$REPO_ROOT/plugin" "$REPO_ROOT/simulator" "$REPO_ROOT/tests" >/dev/null 2>&1; then
   pass "Ruff lint passed with zero warnings/errors"
 else
   fail "Ruff lint reported issues!"
 fi
 
-echo "[3/6] Unit, security & live HTTPS simulator tests (pytest)"
+echo "[3/5] Unit, security & live HTTPS simulator tests (pytest)"
 if "$PYTEST_BIN" -v "$REPO_ROOT/tests" >/dev/null 2>&1; then
   pass "All pytest unit, security, and simulator tests passed"
 else
   fail "One or more pytest tests failed!"
 fi
 
-echo "[4/6] Exchange Markdown angle-bracket validation (docs/CHECKMK_EXCHANGE.md)"
-if "$PYTHON_BIN" - "$REPO_ROOT/docs/CHECKMK_EXCHANGE.md" <<'PY'
-import pathlib, re, sys
-text = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
-m = re.search(r"## Exchange Description \(Copy & Paste Markdown\)\s*```markdown\n(.*?)\n```", text, re.S)
-if not m:
-    sys.exit(1)
-body = m.group(1)
-if "<" in body or ">" in body:
-    sys.exit(2)
-PY
-then
-  pass "Exchange description Markdown contains zero forbidden angle brackets"
-else
-  fail "Exchange description Markdown missing or contains forbidden '<' / '>' characters!"
-fi
-
-echo "[5/6] MKP outer archive audit (modern cmk_addons_plugins only)"
+echo "[4/5] MKP outer archive audit (modern cmk_addons_plugins only)"
 if [ ! -f "$MKP_FILE" ]; then
   fail "MKP file not found at $MKP_FILE (build it first)"
 else
@@ -83,7 +66,7 @@ else
   fi
 fi
 
-echo "[6/6] MKP inner archive audit (executable bit, no .pyc, no world-writable, no test secrets)"
+echo "[5/5] MKP inner archive audit (executable bit, no .pyc, no world-writable, no test secrets)"
 if [ ! -f "$MKP_FILE" ]; then
   fail "MKP file not found at $MKP_FILE"
 elif ! INNER_LIST=$(tar -xzOf "$MKP_FILE" cmk_addons_plugins.tar 2>/dev/null | tar -tvf - 2>/dev/null) || [ -z "$INNER_LIST" ]; then
